@@ -1,0 +1,47 @@
+name: projeto_adocao
+description: "Prototipo de aplicativo em Flutter (Arquitetura MVC) para mapeamento de abrigos de adocao de animais em Teresina - PI utilizando Google Maps API."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_maps_flutter:
+    path: packages/google_maps_flutter
+  firebase_core:
+    path: packages/firebase_core
+  firebase_auth:
+    path: packages/firebase_auth
+  cloud_firestore:
+    path: packages/cloud_firestore
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    background_color: "#00796B"
+    theme_color: "#00796B"
+  windows:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    icon_size: 48
+  macos:
+    generate: true
+    image_path: "assets/icon/icon.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/icon.png
+    - assets/pets/
