@@ -1,0 +1,65 @@
+name: Gerar APK Release (AdoTHE)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Preparar assinatura Android fixa
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > android/adothe-raw.p12
+            ALIAS=$(keytool -list -keystore android/adothe-raw.p12 -storetype PKCS12 -storepass adothe2026 | awk -F',' '/PrivateKeyEntry/ {print $1; exit}')
+            if [ -n "$ALIAS" ]; then
+              keytool -importkeystore \
+                -srckeystore android/adothe-raw.p12 -srcstoretype PKCS12 -srcstorepass adothe2026 -srcalias "$ALIAS" \
+                -destkeystore android/adothe-signing.jks -deststoretype JKS -deststorepass adothe2026 -destalias adothe -destkeypass adothe2026 -noprompt
+            else
+              keytool -importkeystore \
+                -srckeystore android/adothe-raw.p12 -srcstoretype PKCS12 -srcstorepass adothe2026 \
+                -destkeystore android/adothe-signing.jks -deststoretype JKS -deststorepass adothe2026 -destalias adothe -destkeypass adothe2026 -noprompt
+            fi
+            keytool -list -v -keystore android/adothe-signing.jks -storepass adothe2026 | grep "SHA1:" || true
+            rm -f android/adothe-raw.p12
+          fi
+
+      - name: Instalar dependências Flutter
+        run: flutter pub get
+
+      - name: Compilar APK Release do AdoTHE
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          flutter build apk --release \
+            --android-skip-build-dependency-validation \
+            --dart-define=FIREBASE_API_KEY=${{ secrets.FIREBASE_API_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }} \
+            --dart-define=GOOGLE_WEB_CLIENT_ID=${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          cp build/app/outputs/flutter-apk/app-release.apk AdoTHE-release.apk
+
+      - name: Publicar APK como artefato para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdoTHE-release-apk
+          path: AdoTHE-release.apk
+          retention-days: 30

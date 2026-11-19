@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="AdoTHE - Mapeamento de Abrigos de Adocao de Animais em Teresina - PI com Google Maps.">
+
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <link rel="icon" type="image/png" href="favicon.png?v=3"/>
+
+  <title>AdoTHE - Abrigos de Adocao em Teresina</title>
+  <link rel="manifest" href="manifest.json">
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script>
+    window.adotheGoogleSignIn = async function (apiKey, authDomain, projectId, appId) {
+      try {
+        if (typeof firebase === 'undefined' || !firebase.auth) {
+          return JSON.stringify({
+            ok: false,
+            code: 'sdk-not-loaded',
+            message: 'SDK do Firebase Auth não foi carregado no navegador.'
+          });
+        }
+        if (!apiKey) {
+          return JSON.stringify({
+            ok: false,
+            code: 'missing-api-key',
+            message: 'Chave do Firebase ausente. Execute com --dart-define-from-file=env.json.'
+          });
+        }
+        if (!firebase.apps.length) {
+          firebase.initializeApp({
+            apiKey: apiKey,
+            authDomain: authDomain,
+            projectId: projectId,
+            appId: appId
+          });
+        }
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const result = await firebase.auth().signInWithPopup(provider);
+        const user = result.user;
+        const idToken = await user.getIdToken(true);
+        return JSON.stringify({
+          ok: true,
+          uid: user.uid,
+          email: user.email || '',
+          displayName: user.displayName || '',
+          idToken: idToken,
+          refreshToken: user.refreshToken || ''
+        });
+      } catch (err) {
+        return JSON.stringify({
+          ok: false,
+          code: (err && err.code) ? String(err.code) : 'google-auth-error',
+          message: (err && err.message) ? String(err.message) : String(err)
+        });
+      }
+    };
+
+    window.adotheGoogleSignOut = async function () {
+      try {
+        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+          await firebase.auth().signOut();
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
