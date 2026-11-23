@@ -1,0 +1,9 @@
+name: google_maps_flutter
+description: Local Google Maps Flutter package for multi-platform map rendering and Google Maps API integration.
+version: 2.10.0
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  flutter:
+    sdk: flutter
