@@ -1,0 +1,5 @@
+name: firebase_core
+publish_to: none
+version: 3.10.0
+environment:
+  sdk: ^3.5.0
