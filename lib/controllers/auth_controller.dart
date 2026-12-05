@@ -13,6 +13,7 @@ class AuthController extends ChangeNotifier {
   bool get modoVisitante => _modoVisitante && _auth.currentUser == null;
   bool get podeAcessarApp => estaLogado || _modoVisitante;
   bool get podeAgendar => estaLogado;
+  bool get suportaGooglePopup => _auth.supportsGooglePopup;
   String get uidUsuario => _auth.currentUser?.uid ?? '';
   String get emailUsuario => _auth.currentUser?.email ?? '';
 
@@ -53,10 +54,12 @@ class AuthController extends ChangeNotifier {
     await _auth.sendPasswordResetEmail(email: email);
   }
 
-  Future<User?> entrarComGoogle(String googleEmail) async {
-    final cred = await _auth.signInWithGoogleAccount(
-      googleEmail: googleEmail,
-    );
+  Future<User?> entrarComGoogle([String? googleEmail]) async {
+    final cred = _auth.supportsGooglePopup
+        ? await _auth.signInWithGooglePopup()
+        : await _auth.signInWithGoogleAccount(
+            googleEmail: googleEmail ?? '',
+          );
     _modoVisitante = false;
     notifyListeners();
     return cred.user;

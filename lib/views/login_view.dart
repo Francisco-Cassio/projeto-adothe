@@ -136,6 +136,29 @@ class _LoginViewState extends State<LoginView> {
 
   Future<void> _abrirLoginGoogle() async {
     if (_carregando) return;
+
+    if (_authController.suportaGooglePopup) {
+      setState(() => _carregando = true);
+      try {
+        final user = await _authController.entrarComGoogle();
+        if (user != null && mounted) {
+          Navigator.of(context)
+              .pushNamedAndRemoveUntil('/home', (route) => false);
+        }
+      } on FirebaseAuthException catch (e) {
+        if (!mounted || e.code == 'popup-closed-by-user') return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message ?? 'Falha ao autenticar com Google.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _carregando = false);
+      }
+      return;
+    }
+
     final googleCtrl = TextEditingController(
       text: _emailCtrl.text.contains('@gmail.com')
           ? _emailCtrl.text.trim()

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
+import 'src/google_auth_bridge.dart' as google_bridge;
 
 class User {
   final String uid;
   final String? email;
+  final String? displayName;
   final String? idToken;
   final String? refreshToken;
   final String providerId;
@@ -12,6 +14,7 @@ class User {
   const User({
     required this.uid,
     this.email,
+    this.displayName,
     this.idToken,
     this.refreshToken,
     this.providerId = 'password',
@@ -50,6 +53,8 @@ class FirebaseAuth {
       StreamController<User?>.broadcast();
 
   User? get currentUser => _currentUser;
+
+  bool get supportsGooglePopup => google_bridge.supportsGooglePopup;
 
   Stream<User?> authStateChanges() async* {
     yield _currentUser;
@@ -135,7 +140,84 @@ class FirebaseAuth {
     );
   }
 
-  /// Autentica conta Google vinculando sessão JWT válida no Firebase Auth.
+  /// Abre o popup oficial do provedor Google via Firebase Authentication (Web)
+  /// e vincula o token JWT retornado à sessão atual.
+  Future<UserCredential> signInWithGooglePopup() async {
+    final options = Firebase.app.options;
+    final authDomain = (options.authDomain != null && options.authDomain!.isNotEmpty)
+        ? options.authDomain!
+        : '${options.projectId}.firebaseapp.com';
+
+    final result = await google_bridge.performGoogleSignInPopup(
+      apiKey: options.apiKey,
+      authDomain: authDomain,
+      projectId: options.projectId,
+      appId: options.appId,
+    );
+
+    if (result.ok && result.uid != null && result.uid!.isNotEmpty) {
+      final token = (result.idToken != null && result.idToken!.isNotEmpty)
+          ? result.idToken
+          : null;
+      final refresh =
+          (result.refreshToken != null && result.refreshToken!.isNotEmpty)
+              ? result.refreshToken
+              : null;
+
+      _currentUser = User(
+        uid: result.uid!,
+        email: (result.email != null && result.email!.isNotEmpty)
+            ? result.email
+            : null,
+        displayName:
+            (result.displayName != null && result.displayName!.isNotEmpty)
+                ? result.displayName
+                : null,
+        idToken: token,
+        refreshToken: refresh,
+        providerId: 'google.com',
+      );
+      _tokenExpiresAt = DateTime.now().add(const Duration(minutes: 55));
+      Firebase.authToken = token;
+      _authController.add(_currentUser);
+      return UserCredential(user: _currentUser);
+    }
+
+    final code = result.errorCode ?? 'google-auth-error';
+    if (code == 'auth/popup-closed-by-user' ||
+        code == 'auth/cancelled-popup-request') {
+      throw const FirebaseAuthException(
+        code: 'popup-closed-by-user',
+        message: 'Login com Google cancelado.',
+      );
+    }
+    if (code == 'auth/popup-blocked') {
+      throw const FirebaseAuthException(
+        code: 'popup-blocked',
+        message:
+            'O navegador bloqueou a janela do Google. Permita popups para este site e tente novamente.',
+      );
+    }
+    if (code == 'auth/unauthorized-domain') {
+      throw const FirebaseAuthException(
+        code: 'unauthorized-domain',
+        message:
+            'Este domínio não está autorizado em Firebase Authentication > Configurações.',
+      );
+    }
+    if (code == 'auth/operation-not-allowed') {
+      throw const FirebaseAuthException(
+        code: 'operation-not-allowed',
+        message: 'Ative o provedor Google no Console do Firebase Authentication.',
+      );
+    }
+    throw FirebaseAuthException(
+      code: code,
+      message: result.errorMessage ?? 'Não foi possível entrar com o Google.',
+    );
+  }
+
+  /// Fallback para plataformas sem popup Web.
   Future<UserCredential> signInWithGoogleAccount({
     required String googleEmail,
   }) async {
@@ -221,6 +303,7 @@ class FirebaseAuth {
           _currentUser = User(
             uid: user.uid,
             email: user.email,
+            displayName: user.displayName,
             idToken: newToken,
             refreshToken: newRefresh,
             providerId: user.providerId,
@@ -336,5 +419,6 @@ class FirebaseAuth {
     _tokenExpiresAt = null;
     Firebase.authToken = null;
     _authController.add(null);
+    await google_bridge.performGoogleSignOut();
   }
 }
