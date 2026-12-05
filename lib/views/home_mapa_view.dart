@@ -97,8 +97,10 @@ class _HomeMapaViewState extends State<HomeMapaView> {
             top: 16,
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
           ),
-          child: SizedBox(
-            height: 380,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -202,86 +204,100 @@ class _HomeMapaViewState extends State<HomeMapaView> {
 
     final resultado = await showModalBottomSheet<(String, bool)>(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 10),
-                child: Row(
-                  children: [
-                    Icon(Icons.filter_list, color: Color(0xFF00796B)),
-                    SizedBox(width: 8),
-                    Text(
-                      'Filtrar abrigos',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 10),
+                    child: Row(
+                      children: [
+                        Icon(Icons.filter_list, color: Color(0xFF00796B)),
+                        SizedBox(width: 8),
+                        Text(
+                          'Filtrar abrigos',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SwitchListTile(
+                    secondary: Icon(
+                      Icons.volunteer_activism,
+                      color: Colors.orange.shade800,
+                    ),
+                    title: const Text(
+                      'Com necessidade de doação',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    ),
+                    subtitle: Text(
+                      '${_controller.totalAbrigosComDoacao} abrigos precisam de ração/itens',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    value: apenasDoacaoTemp,
+                    onChanged: (v) => setModalState(() => apenasDoacaoTemp = v),
+                  ),
+                  const Divider(height: 1),
+                  ...AbrigoController.regioesDisponiveis.map((regiao) {
+                    final selecionada =
+                        _controller.regiaoSelecionada == regiao;
+                    final quantidade = _controller.contarAbrigosNaRegiao(
+                      regiao,
+                      apenasDoacao: apenasDoacaoTemp,
+                    );
+                    return ListTile(
+                      leading: Icon(
+                        regiao == AbrigoController.todasRegioes
+                            ? Icons.public
+                            : Icons.location_on_outlined,
+                        color: selecionada
+                            ? const Color(0xFF00796B)
+                            : Colors.grey.shade600,
                       ),
-                    ),
-                  ],
-                ),
+                      title: Text(
+                        regiao,
+                        style: TextStyle(
+                          fontWeight:
+                              selecionada ? FontWeight.bold : FontWeight.normal,
+                          color: selecionada
+                              ? const Color(0xFF00796B)
+                              : const Color(0xFF1F2937),
+                        ),
+                      ),
+                      subtitle: Text(
+                        quantidade == 1
+                            ? '1 abrigo disponível'
+                            : '$quantidade abrigos disponíveis',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: selecionada
+                          ? const Icon(
+                              Icons.check_circle,
+                              color: Color(0xFF00796B),
+                            )
+                          : null,
+                      onTap: () =>
+                          Navigator.pop(ctx, (regiao, apenasDoacaoTemp)),
+                    );
+                  }),
+                  const SizedBox(height: 8),
+                ],
               ),
-              SwitchListTile(
-                secondary: Icon(
-                  Icons.volunteer_activism,
-                  color: Colors.orange.shade800,
-                ),
-                title: const Text(
-                  'Com necessidade de doação',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: Text(
-                  '${_controller.totalAbrigosComDoacao} abrigos precisam de ração/itens',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                value: apenasDoacaoTemp,
-                onChanged: (v) => setModalState(() => apenasDoacaoTemp = v),
-              ),
-              const Divider(height: 1),
-              ...AbrigoController.regioesDisponiveis.map((regiao) {
-                final selecionada = _controller.regiaoSelecionada == regiao;
-                final quantidade = _controller.contarAbrigosNaRegiao(
-                  regiao,
-                  apenasDoacao: apenasDoacaoTemp,
-                );
-                return ListTile(
-                  leading: Icon(
-                    regiao == AbrigoController.todasRegioes
-                        ? Icons.public
-                        : Icons.location_on_outlined,
-                    color: selecionada
-                        ? const Color(0xFF00796B)
-                        : Colors.grey.shade600,
-                  ),
-                  title: Text(
-                    regiao,
-                    style: TextStyle(
-                      fontWeight:
-                          selecionada ? FontWeight.bold : FontWeight.normal,
-                      color: selecionada
-                          ? const Color(0xFF00796B)
-                          : const Color(0xFF1F2937),
-                    ),
-                  ),
-                  subtitle: Text(
-                    quantidade == 1
-                        ? '1 abrigo disponível'
-                        : '$quantidade abrigos disponíveis',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: selecionada
-                      ? const Icon(Icons.check_circle, color: Color(0xFF00796B))
-                      : null,
-                  onTap: () => Navigator.pop(ctx, (regiao, apenasDoacaoTemp)),
-                );
-              }),
-              const SizedBox(height: 8),
-            ],
+            ),
           ),
         ),
       ),
