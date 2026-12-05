@@ -1,5 +1,6 @@
 # Ambientes locais e chaves privadas (nunca versionar)
 env.json
+**/env.json
 .env
 .env.*
 !env.example.json

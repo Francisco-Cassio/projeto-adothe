@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../models/abrigo_model.dart';
+import '../utils/env_loader.dart';
 import '../utils/geo_utils.dart';
 import '../utils/url_opener.dart';
 
@@ -23,7 +24,7 @@ class GoogleMapsService {
   GoogleMapsService._();
   static final GoogleMapsService instance = GoogleMapsService._();
 
-  static const String apiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
+  static String get apiKey => EnvConfig.googleMapsApiKey;
   static const LatLng centroTeresina = LatLng(-5.0892, -42.8016);
 
   final LatLng _localizacaoUsuario = const LatLng(-5.0892, -42.8096);

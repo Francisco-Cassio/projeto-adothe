@@ -205,8 +205,8 @@ class GoogleMapController {
 }
 
 class GoogleMap extends StatefulWidget {
-  static const String defaultApiKey =
-      String.fromEnvironment('GOOGLE_MAPS_API_KEY');
+  static String defaultApiKey =
+      const String.fromEnvironment('GOOGLE_MAPS_API_KEY');
 
   final CameraPosition initialCameraPosition;
   final MapCreatedCallback? onMapCreated;

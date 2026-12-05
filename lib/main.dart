@@ -2,11 +2,13 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'controllers/auth_controller.dart';
 import 'firebase_options.dart';
+import 'utils/env_loader.dart';
 import 'views/home_mapa_view.dart';
 import 'views/login_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await EnvConfig.ensureLoaded();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
