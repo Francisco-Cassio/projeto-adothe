@@ -110,6 +110,10 @@ class FirebaseAuth {
     );
 
     if (response.statusCode == 200) {
+      if (_currentUser?.email?.toLowerCase() ==
+          normalizedEmail.toLowerCase()) {
+        await signOut();
+      }
       return;
     }
 

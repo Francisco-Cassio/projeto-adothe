@@ -15,11 +15,13 @@ extension type _JSRequestInit._(JSObject _) implements JSObject {
     JSString method,
     JSObject headers,
     JSString body,
+    JSString cache,
   });
 
   external factory _JSRequestInit.withoutBody({
     JSString method,
     JSObject headers,
+    JSString cache,
   });
 }
 
@@ -44,10 +46,12 @@ Future<FirebaseHttpResponse> performHttpRequest(
           method: method.toJS,
           headers: jsHeaders,
           body: body.toJS,
+          cache: 'no-store'.toJS,
         )
       : _JSRequestInit.withoutBody(
           method: method.toJS,
           headers: jsHeaders,
+          cache: 'no-store'.toJS,
         );
 
   final response = await _fetch(url.toJS, init).toDart;

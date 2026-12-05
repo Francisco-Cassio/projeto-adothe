@@ -29,8 +29,21 @@ class _LoginViewState extends State<LoginView> {
     super.dispose();
   }
 
+  void _mostrarAviso(String mensagem, {bool erro = true}) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(mensagem),
+        backgroundColor: erro ? Colors.redAccent : Colors.teal.shade700,
+      ),
+    );
+  }
+
   Future<void> _submeter() async {
     if (!_formKey.currentState!.validate() || _carregando) return;
+    FocusScope.of(context).unfocus();
 
     setState(() => _carregando = true);
     try {
@@ -49,21 +62,9 @@ class _LoginViewState extends State<LoginView> {
             .pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message ?? 'Erro na autenticação (${e.code}).'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      _mostrarAviso(e.message ?? 'Erro na autenticação (${e.code}).');
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Não foi possível conectar ao Firebase Auth: $e'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      _mostrarAviso('Não foi possível conectar ao Firebase Auth: $e');
     } finally {
       if (mounted) {
         setState(() => _carregando = false);
@@ -72,7 +73,9 @@ class _LoginViewState extends State<LoginView> {
   }
 
   Future<void> _abrirRecuperacaoSenha() async {
-    final resetCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    FocusScope.of(context).unfocus();
+    String emailInformado = _emailCtrl.text.trim();
+
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -87,9 +90,13 @@ class _LoginViewState extends State<LoginView> {
               style: TextStyle(fontSize: 13.5),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: resetCtrl,
+            TextFormField(
+              initialValue: emailInformado,
+              autofocus: true,
               keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              onChanged: (valor) => emailInformado = valor,
+              onFieldSubmitted: (_) => Navigator.pop(ctx, true),
               decoration: const InputDecoration(
                 labelText: 'E-mail',
                 prefixIcon: Icon(Icons.email_outlined),
@@ -110,32 +117,29 @@ class _LoginViewState extends State<LoginView> {
       ),
     );
 
-    final email = resetCtrl.text.trim();
-    resetCtrl.dispose();
+    final email = emailInformado.trim();
     if (confirmar != true || !mounted) return;
 
     try {
       await _authController.enviarRecuperacaoSenha(email);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Link de recuperação enviado para $email!'),
-          backgroundColor: Colors.teal.shade700,
-        ),
+      setState(() {
+        _emailCtrl.text = email;
+        _senhaCtrl.clear();
+        _confirmarSenhaCtrl.clear();
+      });
+      _mostrarAviso(
+        'Link enviado para $email! Após redefinir a senha no e-mail, digite a nova senha aqui.',
+        erro: false,
       );
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message ?? 'Falha ao enviar recuperação.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      _mostrarAviso(e.message ?? 'Falha ao enviar recuperação.');
     }
   }
 
   Future<void> _abrirLoginGoogle() async {
     if (_carregando) return;
+    FocusScope.of(context).unfocus();
 
     if (_authController.suportaGooglePopup) {
       setState(() => _carregando = true);
@@ -147,23 +151,16 @@ class _LoginViewState extends State<LoginView> {
         }
       } on FirebaseAuthException catch (e) {
         if (!mounted || e.code == 'popup-closed-by-user') return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message ?? 'Falha ao autenticar com Google.'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
+        _mostrarAviso(e.message ?? 'Falha ao autenticar com Google.');
       } finally {
         if (mounted) setState(() => _carregando = false);
       }
       return;
     }
 
-    final googleCtrl = TextEditingController(
-      text: _emailCtrl.text.contains('@gmail.com')
-          ? _emailCtrl.text.trim()
-          : '',
-    );
+    String emailInformado = _emailCtrl.text.contains('@gmail.com')
+        ? _emailCtrl.text.trim()
+        : '';
 
     final emailEscolhido = await showDialog<String>(
       context: context,
@@ -196,9 +193,13 @@ class _LoginViewState extends State<LoginView> {
               style: TextStyle(fontSize: 13.5),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: googleCtrl,
+            TextFormField(
+              initialValue: emailInformado,
+              autofocus: true,
               keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              onChanged: (valor) => emailInformado = valor,
+              onFieldSubmitted: (valor) => Navigator.pop(ctx, valor.trim()),
               decoration: const InputDecoration(
                 labelText: 'Conta Google',
                 hintText: 'seuemail@gmail.com',
@@ -213,14 +214,13 @@ class _LoginViewState extends State<LoginView> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, googleCtrl.text.trim()),
+            onPressed: () => Navigator.pop(ctx, emailInformado.trim()),
             child: const Text('Continuar'),
           ),
         ],
       ),
     );
 
-    googleCtrl.dispose();
     if (emailEscolhido == null || emailEscolhido.isEmpty || !mounted) return;
 
     setState(() => _carregando = true);
@@ -231,13 +231,7 @@ class _LoginViewState extends State<LoginView> {
             .pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message ?? 'Falha ao autenticar com Google.'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      _mostrarAviso(e.message ?? 'Falha ao autenticar com Google.');
     } finally {
       if (mounted) setState(() => _carregando = false);
     }
@@ -339,6 +333,8 @@ class _LoginViewState extends State<LoginView> {
                     TextFormField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
                         labelText: 'E-mail',
                         hintText: 'seuemail@exemplo.com',
@@ -350,6 +346,11 @@ class _LoginViewState extends State<LoginView> {
                     TextFormField(
                       controller: _senhaCtrl,
                       obscureText: _ocultarSenha,
+                      textInputAction: _modoCadastro
+                          ? TextInputAction.next
+                          : TextInputAction.done,
+                      onFieldSubmitted:
+                          _modoCadastro ? null : (_) => _submeter(),
                       decoration: InputDecoration(
                         labelText: 'Senha',
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -385,6 +386,8 @@ class _LoginViewState extends State<LoginView> {
                       TextFormField(
                         controller: _confirmarSenhaCtrl,
                         obscureText: _ocultarSenha,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submeter(),
                         decoration: const InputDecoration(
                           labelText: 'Confirmar Senha',
                           prefixIcon: Icon(Icons.lock_reset_outlined),
